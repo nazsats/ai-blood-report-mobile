@@ -39,3 +39,9 @@ yarn-error.*
 # Local-only docs (not for GitHub)
 APP_FEATURES.txt
 bug_report.txt
+
+
+# Machine-specific settings and patch exports
+/diff.txt
+/diff_utf8.txt
+/.claude/settings.local.json

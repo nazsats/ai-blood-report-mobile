@@ -1,17 +1,6 @@
-# 🩸 Blood Lab — Android app
+# Blood Lab Mobile
 
-**Your lab gives you numbers. Blood Lab gives you sentences.**
-
-Photograph a blood report, get every marker explained in plain English. Built with
-React Native and Expo, sharing a backend with
-[the web app](https://github.com/nazsats/blood-report-analyzer) at
-[www.bloodlab.in](https://www.bloodlab.in).
-
-> **Status:** in closed testing on Google Play. Package `com.bloodai.app` — the
-> old name, kept because an Android package id is permanent once uploaded and is
-> never shown to users.
-
----
+A React Native and Expo app for importing lab reports from the camera, photo library or PDF files and reviewing extracted measurements. The client uses Firebase Authentication and Firestore and connects to a separately deployed analysis API.
 
 ## What it does
 
@@ -139,8 +128,7 @@ they already have does not vanish at the moment they sign up.
 - Node 18+
 - The **Expo Go** app, or a development build
 - A Firebase project with Authentication (anonymous + email/password) and Firestore
-- The [Next.js backend](https://github.com/nazsats/blood-report-analyzer) running
-  locally or deployed
+- A compatible analysis API available to the device at `EXPO_PUBLIC_API_URL`
 
 ### Setup
 
