@@ -1,8 +1,14 @@
 // app/results/[reportId].tsx
 import { useEffect, useState, useRef } from 'react';
 import {
-    View, Text, ScrollView, TouchableOpacity,
-    StyleSheet, ActivityIndicator, Share, Animated,
+    View,
+    Text,
+    ScrollView,
+    TouchableOpacity,
+    Share,
+    ActivityIndicator,
+    Animated,
+    StyleSheet,
 } from 'react-native';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../../lib/firebaseClient';
@@ -127,7 +133,7 @@ export default function ResultsScreen() {
         if (!loading && report) {
             Animated.spring(enterAnim, { toValue: 1, friction: 7, tension: 40, useNativeDriver: true }).start();
         }
-    }, [loading, report]);
+    }, [loading, report, enterAnim]);
 
     const handleShare = async () => {
         try {
@@ -160,7 +166,6 @@ export default function ResultsScreen() {
         );
     }
 
-    // ── IDOR ownership check ───────────────────────────────────────────────
     if (report.userId && user && report.userId !== user.uid) {
         return (
             <View style={[s.center, { backgroundColor: C.bg }]}>
@@ -189,18 +194,11 @@ export default function ResultsScreen() {
 
     const renderTab = () => {
         switch (activeTab) {
-
             case 'summary': return (
                 <View style={s.tabSection}>
                     {sc != null && (
                         <View style={[s.scoreCard, { backgroundColor: C.bgCard, borderColor: C.primaryBorder }]}>
                             <View style={[s.scoreGlow, { backgroundColor: C.primaryMuted }]} />
-
-                            {/* A sentence before a number. Someone opening this is
-                                waiting to find out whether they are ill, and "7/10"
-                                does not answer that — it just asks them to work out
-                                whether 7 is good. The count of markers needing a look
-                                is the fact they actually want, so it leads. */}
                             <Text style={[s.verdict, { color: C.textPrimary }]}>
                                 {abnormal.length === 0
                                     ? 'Everything here looks normal.'
@@ -213,7 +211,6 @@ export default function ResultsScreen() {
                                     ? `All ${tests.length} markers sit inside their normal range.`
                                     : `The other ${normal.length} of ${tests.length} markers are in range. Being outside a range is common and often not a problem — the detail is below.`}
                             </Text>
-
                             <Text style={[s.scoreLabel, { color: C.textMuted }]}>OVERALL HEALTH SCORE</Text>
                             <Text style={[s.scoreValue, { color: scoreColor(sc) }]}>
                                 {sc}<Text style={[s.scoreMax, { color: C.textMuted }]}>/10</Text>
@@ -394,7 +391,6 @@ export default function ResultsScreen() {
                                 </View>
                             );
                         })}
-                        {/* Bug 13 fix: safe null/array check before accessing .length */}
                         {Array.isArray(nutrition.avoid) && nutrition.avoid.length > 0 && (
                             <View style={[s.card, { borderColor: 'rgba(239,68,68,0.2)', backgroundColor: 'rgba(239,68,68,0.05)' }]}>
                                 <Text style={[s.cardTitle, { color: '#f87171' }]}>🚫 Avoid / Limit</Text>
@@ -434,7 +430,6 @@ export default function ResultsScreen() {
 
     return (
         <View style={[s.container, { backgroundColor: C.bg }]}>
-            {/* Top bar */}
             <View style={[s.topBar, { borderBottomColor: C.borderLight }]}>
                 <TouchableOpacity onPress={() => router.back()} style={s.topBack}>
                     <Ionicons name="arrow-back" size={20} color={C.textPrimary} />
@@ -447,7 +442,6 @@ export default function ResultsScreen() {
                 </TouchableOpacity>
             </View>
 
-            {/* Tab bar */}
             <ScrollView
                 horizontal showsHorizontalScrollIndicator={false}
                 style={[s.tabBar, { borderBottomColor: C.borderLight }]}
@@ -472,7 +466,6 @@ export default function ResultsScreen() {
                 })}
             </ScrollView>
 
-            {/* Content */}
             <ScrollView
                 style={s.scroll}
                 contentContainerStyle={s.scrollContent}
@@ -516,7 +509,6 @@ const s = StyleSheet.create({
     scrollContent: { paddingHorizontal: 14, paddingTop: 14, paddingBottom: 40 },
     tabSection:    { gap: 12 },
 
-    // Score card
     scoreCard:     { borderRadius: 28, padding: 28, alignItems: 'center', overflow: 'hidden', borderWidth: 1, marginBottom: 0 },
     scoreGlow:     { position: 'absolute', width: 200, height: 200, borderRadius: 100, top: -60 },
     verdict: {
@@ -542,7 +534,6 @@ const s = StyleSheet.create({
     shareBtn:      { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 16, borderWidth: 1, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 8 },
     shareBtnText:  { fontSize: 13, fontFamily: FONTS.bodyBold },
 
-    // Generic card
     card:          { borderRadius: 20, padding: 16, gap: 8, borderWidth: 1 },
     cardHeader:    { flexDirection: 'row', alignItems: 'center', gap: 8 },
     cardTitle:     { fontSize: 15, fontFamily: FONTS.bodyBold },
@@ -554,7 +545,6 @@ const s = StyleSheet.create({
     groupWrap:     { gap: 10 },
     groupLabel:    { fontSize: 13, fontFamily: FONTS.bodyBold, marginBottom: 2 },
 
-    // Test card
     testCard:      { borderWidth: 1, borderRadius: 18, padding: 14 },
     testCardTop:   { flexDirection: 'row', alignItems: 'center' },
     testName:      { fontSize: 14, fontFamily: FONTS.bodyBold, marginBottom: 3 },
@@ -572,7 +562,6 @@ const s = StyleSheet.create({
     adviceLabel:   { fontSize: 11, fontFamily: FONTS.bodyBold, color: '#67e8f9', marginBottom: 4 },
     adviceText:    { fontSize: 12, fontFamily: FONTS.body, lineHeight: 18 },
 
-    // Predictions
     predTopRow:    { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 10 },
     predCondition: { fontSize: 16, fontFamily: FONTS.title, marginBottom: 4 },
     predTimeframe: { fontSize: 12, fontFamily: FONTS.body },
@@ -582,11 +571,9 @@ const s = StyleSheet.create({
     predBlockLabel:{ fontSize: 11, fontFamily: FONTS.bodyBold },
     predBlockText: { fontSize: 13, fontFamily: FONTS.body, lineHeight: 20 },
 
-    // Nutrition
     mealItem:      { fontSize: 13, fontFamily: FONTS.body, lineHeight: 20 },
     avoidItem:     { fontSize: 13, fontFamily: FONTS.body, lineHeight: 20, color: '#f87171' },
 
-    // Disclaimer
     disclaimer:    { flexDirection: 'row', gap: 8, marginTop: 16, borderRadius: 12, padding: 12 },
     disclaimerText:{ flex: 1, fontSize: 11, fontFamily: FONTS.body, lineHeight: 16 },
 

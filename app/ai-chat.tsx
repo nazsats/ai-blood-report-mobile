@@ -1,21 +1,28 @@
 // app/ai-chat.tsx — AI Chat with Blood Reports
 import { useState, useEffect, useRef } from 'react';
 import {
-    View, Text, TouchableOpacity, StyleSheet, ScrollView,
-    TextInput, KeyboardAvoidingView, Platform, ActivityIndicator,
-    Animated, StatusBar,
+    View,
+    Text,
+    ScrollView,
+    TouchableOpacity,
+    TextInput,
+    KeyboardAvoidingView,
+    Platform,
+    StatusBar,
+    ActivityIndicator,
+    Animated,
+    StyleSheet,
 } from 'react-native';
 import { FONTS } from '../constants/fonts';
 import {
     collection, query, where, orderBy, limit, getDocs,
 } from 'firebase/firestore';
-import { db, API_BASE_URL } from '../lib/firebaseClient';
-import { useAuth } from '../hooks/useAuth';
+import { db, auth, API_BASE_URL } from '../lib/firebaseClient';
 import { useRouter } from 'expo-router';
 import { useColors } from '../constants/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { format } from 'date-fns';
-import { auth } from '../lib/firebaseClient';
+import { useAuth } from '../hooks/useAuth';
 
 interface Message {
     id: string;
@@ -38,35 +45,36 @@ export default function AiChatScreen() {
     const C        = useColors();
     const router   = useRouter();
 
-    const [messages, setMessages]     = useState<Message[]>([]);
-    const [input, setInput]           = useState('');
-    const [sending, setSending]       = useState(false);
+    const [messages, setMessages]         = useState<Message[]>([]);
+    const [input, setInput]               = useState('');
+    const [sending, setSending]           = useState(false);
     const [latestReport, setLatestReport] = useState<any>(null);
     const [loadingReport, setLoadingReport] = useState(true);
 
-    const scrollRef  = useRef<ScrollView>(null);
-    const enterAnim  = useRef(new Animated.Value(0)).current;
-    const inputAnim  = useRef(new Animated.Value(1)).current;
-    // Bug 4 fix: mirror messages in ref to avoid stale closure in sendMessage
+    const scrollRef   = useRef<ScrollView>(null);
+    const enterAnim   = useRef(new Animated.Value(0)).current;
+    const inputAnim   = useRef(new Animated.Value(1)).current;
     const messagesRef = useRef<Message[]>([]);
-    // Bug 5 fix: animated values for typing dots
     const dot1 = useRef(new Animated.Value(0)).current;
     const dot2 = useRef(new Animated.Value(0)).current;
     const dot3 = useRef(new Animated.Value(0)).current;
 
     useEffect(() => {
         Animated.spring(enterAnim, { toValue: 1, friction: 7, tension: 40, useNativeDriver: true }).start();
-        if (user) loadLatestReport();
+        if (user) {
+            loadLatestReport();
+        } else {
+            setLoadingReport(false);
+        }
     }, [user]);
 
     useEffect(() => {
-        messagesRef.current = messages; // Bug 4 fix: keep ref in sync
+        messagesRef.current = messages;
         if (messages.length > 0) {
             setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
         }
     }, [messages]);
 
-    // Bug 5 fix: staggered bounce animation for typing dots
     useEffect(() => {
         if (!sending) { dot1.setValue(0); dot2.setValue(0); dot3.setValue(0); return; }
         const bounce = (v: Animated.Value) => Animated.sequence([
@@ -76,7 +84,7 @@ export default function AiChatScreen() {
         const anim = Animated.loop(Animated.stagger(150, [bounce(dot1), bounce(dot2), bounce(dot3)]));
         anim.start();
         return () => anim.stop();
-    }, [sending]);
+    }, [sending, dot1, dot2, dot3]);
 
     const loadLatestReport = async () => {
         if (!user) return;
@@ -91,7 +99,6 @@ export default function AiChatScreen() {
             const snap = await getDocs(q);
             if (!snap.empty) {
                 setLatestReport({ id: snap.docs[0].id, ...snap.docs[0].data() });
-                // Add welcome message
                 setMessages([{
                     id: 'welcome',
                     role: 'assistant',
@@ -106,7 +113,7 @@ export default function AiChatScreen() {
                     timestamp: new Date(),
                 }]);
             }
-        } catch (e: any) {
+        } catch {
             setMessages([{
                 id: 'err',
                 role: 'assistant',
@@ -120,7 +127,7 @@ export default function AiChatScreen() {
 
     const sendMessage = async (text: string) => {
         const msgText = text.trim();
-        if (!msgText || sending || !latestReport) return;
+        if (!msgText || sending || !latestReport || !user) return;
 
         const userMsg: Message = {
             id:        Date.now().toString(),
@@ -133,7 +140,6 @@ export default function AiChatScreen() {
         setInput('');
         setSending(true);
 
-        // Animate input scale
         Animated.sequence([
             Animated.timing(inputAnim, { toValue: 0.97, duration: 80, useNativeDriver: true }),
             Animated.timing(inputAnim, { toValue: 1, duration: 80, useNativeDriver: true }),
@@ -141,7 +147,8 @@ export default function AiChatScreen() {
 
         try {
             const token = await auth.currentUser?.getIdToken();
-            // Bug 4 fix: use ref to get latest messages (avoids stale closure)
+            if (!token) throw new Error('Authentication required.');
+
             const apiMessages = messagesRef.current
                 .filter(m => m.id !== 'welcome' && m.id !== 'no-report')
                 .map(m => ({ role: m.role, content: m.content }));
@@ -154,8 +161,8 @@ export default function AiChatScreen() {
                     'Authorization': `Bearer ${token}`,
                 },
                 body: JSON.stringify({
-                    messages:  apiMessages,
-                    reportId:  latestReport.id,
+                    messages: apiMessages,
+                    reportId: latestReport.id,
                 }),
             });
 
@@ -220,7 +227,6 @@ export default function AiChatScreen() {
 
     return (
         <View style={[styles.container, { backgroundColor: C.bg }]}>
-            {/* Header */}
             <Animated.View style={[styles.header, { borderBottomColor: C.border, backgroundColor: C.bg }, {
                 opacity: enterAnim,
                 transform: [{ translateY: enterAnim.interpolate({ inputRange: [0, 1], outputRange: [-10, 0] }) }],
@@ -256,7 +262,6 @@ export default function AiChatScreen() {
                 </TouchableOpacity>
             </Animated.View>
 
-            {/* Messages */}
             <KeyboardAvoidingView
                 style={{ flex: 1 }}
                 behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -281,7 +286,6 @@ export default function AiChatScreen() {
                                 <View style={[styles.assistantAvatar, { backgroundColor: C.primaryMuted }]}>
                                     <Ionicons name="pulse" size={12} color={C.primaryLight} />
                                 </View>
-                                {/* Bug 5 fix: animated bouncing dots instead of CSS animationDelay */}
                                 <View style={styles.typingDots}>
                                     {[dot1, dot2, dot3].map((v, i) => (
                                         <Animated.View
@@ -293,7 +297,6 @@ export default function AiChatScreen() {
                             </View>
                         )}
 
-                        {/* Suggested questions (show when only welcome message) */}
                         {messages.length <= 1 && latestReport && (
                             <View style={styles.suggestionsSection}>
                                 <Text style={[styles.suggestionsLabel, { color: C.textDim }]}>Suggested questions</Text>
@@ -313,7 +316,6 @@ export default function AiChatScreen() {
                     </ScrollView>
                 )}
 
-                {/* Input bar */}
                 <Animated.View style={[styles.inputBar, { borderTopColor: C.border, backgroundColor: C.bg }, { transform: [{ scale: inputAnim }] }]}>
                     <TextInput
                         style={[styles.inputField, { backgroundColor: C.bgCard, borderColor: C.border, color: C.textPrimary }]}
@@ -328,7 +330,7 @@ export default function AiChatScreen() {
                     />
                     <TouchableOpacity
                         style={[styles.sendBtn, {
-                            backgroundColor: input.trim() && !sending ? C.primary : C.border,
+                            backgroundColor: input.trim() && !sending && latestReport ? C.primary : C.border,
                         }]}
                         onPress={() => sendMessage(input)}
                         disabled={!input.trim() || sending || !latestReport}
@@ -349,13 +351,13 @@ export default function AiChatScreen() {
 const styles = StyleSheet.create({
     container: { flex: 1 },
 
-    header:       { flexDirection: 'row', alignItems: 'center', paddingTop: 56, paddingBottom: 14, paddingHorizontal: 16, borderBottomWidth: 1 },
-    backBtn:      { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
+    header:         { flexDirection: 'row', alignItems: 'center', paddingTop: 56, paddingBottom: 14, paddingHorizontal: 16, borderBottomWidth: 1 },
+    backBtn:        { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
     headerTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    headerTitle:  { fontSize: 18, fontFamily: FONTS.title },
-    onlineDot:    { width: 8, height: 8, borderRadius: 4 },
-    headerSub:    { fontSize: 11, fontFamily: FONTS.body, marginTop: 2 },
-    clearBtn:     { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
+    headerTitle:    { fontSize: 18, fontFamily: FONTS.title },
+    onlineDot:      { width: 8, height: 8, borderRadius: 4 },
+    headerSub:      { fontSize: 11, fontFamily: FONTS.body, marginTop: 2 },
+    clearBtn:       { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
 
     loadingCenter: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
     loadingText:   { fontSize: 13, fontFamily: FONTS.body },
@@ -363,12 +365,12 @@ const styles = StyleSheet.create({
     messageList:    { flex: 1 },
     messageContent: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 16, gap: 12 },
 
-    messageBubble:    { maxWidth: '82%', borderRadius: 18, padding: 12, gap: 4 },
-    userBubble:       { borderBottomRightRadius: 4 },
-    assistantBubble:  { borderBottomLeftRadius: 4, borderWidth: 1, flexDirection: 'row', gap: 8 },
-    assistantAvatar:  { width: 22, height: 22, borderRadius: 8, alignItems: 'center', justifyContent: 'center', marginTop: 2, flexShrink: 0 },
-    messageText:      { fontSize: 14, fontFamily: FONTS.body, lineHeight: 20 },
-    messageTime:      { fontSize: 10, fontFamily: FONTS.body, marginTop: 2 },
+    messageBubble:   { maxWidth: '82%', borderRadius: 18, padding: 12, gap: 4 },
+    userBubble:      { borderBottomRightRadius: 4 },
+    assistantBubble: { borderBottomLeftRadius: 4, borderWidth: 1, flexDirection: 'row', gap: 8 },
+    assistantAvatar: { width: 22, height: 22, borderRadius: 8, alignItems: 'center', justifyContent: 'center', marginTop: 2, flexShrink: 0 },
+    messageText:     { fontSize: 14, fontFamily: FONTS.body, lineHeight: 20 },
+    messageTime:     { fontSize: 10, fontFamily: FONTS.body, marginTop: 2 },
 
     typingDots: { flexDirection: 'row', gap: 4, alignItems: 'center', height: 20 },
     dot:        { width: 6, height: 6, borderRadius: 3 },
